@@ -7,46 +7,69 @@
  *
  * @license MIT
  */
+import {
+  handleImageRequest,
+  serveImage,
+  serveAssets,
+  IMAGE_PANEL_JS,
+  IMAGE_PAGE,
+} from "./image-gen";
+
 import { Env, ChatMessage } from "./types";
+
+interface Env {
+  AI: Ai;
+  ASSETS: Fetcher;
+  IMAGES: KVNamespace;   // ← 新增
+}
 
 // Model ID for Workers AI model
 // https://developers.cloudflare.com/workers-ai/models/
-const MODEL_ID = "@cf/meta/llama-3.1-8b-instruct-fp8";
+// 改前：@cf/meta/llama-3.1-8b-instruct-fp8   ← 2026-11-20 已下线
+const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+
 
 // Default system prompt
 const SYSTEM_PROMPT =
 	"You are a helpful, friendly assistant. Provide concise and accurate responses.";
 
 export default {
-	/**
-	 * Main request handler for the Worker
-	 */
-	async fetch(
-		request: Request,
-		env: Env,
-		ctx: ExecutionContext,
-	): Promise<Response> {
-		const url = new URL(request.url);
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const path = url.pathname;
 
-		// Handle static assets (frontend)
-		if (url.pathname === "/" || !url.pathname.startsWith("/api/")) {
-			return env.ASSETS.fetch(request);
-		}
+    // ---- 文生图 ----
+    if (path.startsWith("/img/")) return serveImage(env, path.slice(5));
+    if (path === "/api/generate") return handleImageRequest(request, env, url);
+    if (path === "/image" || path === "/image/") {
+      return new Response(IMAGE_PAGE, {
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }
+    if (path === "/image-panel.js") {
+      return new Response(IMAGE_PANEL_JS, {
+        headers: {
+          "content-type": "application/javascript; charset=utf-8",
+          "cache-control": "public, max-age=300",
+        },
+      });
+    }
 
-		// API Routes
-		if (url.pathname === "/api/chat") {
-			// Handle POST requests for chat
-			if (request.method === "POST") {
-				return handleChatRequest(request, env);
-			}
+    // ---- 静态资源（会往 index.html 注入浮动面板）----
+    if (path === "/" || !path.startsWith("/api/")) {
+      return serveAssets(request, env);
+    }
 
-			// Method not allowed for other request types
-			return new Response("Method not allowed", { status: 405 });
-		}
+    // ---- 聊天 ----
+    if (path === "/api/chat") {
+      if (request.method === "POST") {
+        return handleChatRequest(request, env);
+      }
+      return new Response("Method not allowed", { status: 405 });
+    }
 
-		// Handle 404 for unmatched routes
-		return new Response("Not found", { status: 404 });
-	},
+    return new Response("Not found", { status: 404 });
+  },
 } satisfies ExportedHandler<Env>;
 
 /**
