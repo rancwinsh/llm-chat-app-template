@@ -7,6 +7,9 @@
  *
  * @license MIT
  */
+// ① 顶部
+import { authGate } from "./auth";
+
 import {
   handleImageRequest,
   serveImage,
@@ -21,6 +24,7 @@ interface Env {
   AI: Ai;
   ASSETS: Fetcher;
   IMAGES: KVNamespace;   // ← 新增
+  AUTH_PASSWORD: string;		
 }
 
 // Model ID for Workers AI model
@@ -37,6 +41,9 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+	// ③ fetch 里，紧跟在 const path = url.pathname; 之后
+	const gate = await authGate(request, env, url, path);
+	if (gate) return gate;  
 
     // ---- 文生图 ----
     if (path.startsWith("/img/")) return serveImage(env, path.slice(5));
