@@ -3,23 +3,22 @@
  * https://developers.cloudflare.com/workers/wrangler/configuration/
  */
 {
-	"$schema": "node_modules/wrangler/config-schema.json",
-	"name": "llm-chat-app-template",
-	"main": "src/index.ts",
-	"compatibility_date": "2025-10-08",
-	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-	"assets": {
-		"binding": "ASSETS",
-		"run_worker_first": true
-		"directory": "./public"
-	},
-	"observability": {
-		"enabled": true
-	},
-	"kv_namespaces": [
+  "name": "llm-chat-app-template",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-10-08",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+
+  "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": true          // ← 关键，让 / 也进 Worker
+  },
+
+  "ai": { "binding": "AI" },
+
+  "kv_namespaces": [
     { "binding": "IMAGES", "id": "6cbe2a8b10c342f685868628d7c0afa9" }
-	"ai": {
-		"binding": "AI"
-	},
-	"upload_source_maps": true
+  ],
+
+  "observability": { "enabled": true }
 }
+
