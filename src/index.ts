@@ -32,6 +32,19 @@ const MODEL_ID = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 const SYSTEM_PROMPT =
 	"You are a helpful, friendly assistant. Provide concise and accurate responses.";
 
+export interface Env {
+  AI: Ai;
+  ASSETS: Fetcher;
+  IMAGES: KVNamespace;
+  AUTH_PASSWORD: string;
+  DB: D1Database;
+}
+
+export interface ChatMessage {
+  role: "system" | "user" | "assistant";
+  content: string;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -82,20 +95,34 @@ export default {
 /**
  * Handles chat API requests
  */
+/**
+ * Handles chat API requests
+ */
 async function handleChatRequest(
 	request: Request,
 	env: Env,
 ): Promise<Response> {
 	try {
-		// Parse JSON request body
-		const { messages = [] } = (await request.json()) as {
+		const body = (await request.json()) as {
 			messages: ChatMessage[];
+			model?: string;
 		};
+		const messages = body.messages ?? [];
 
 		// Add system prompt if not present
 		if (!messages.some((msg) => msg.role === "system")) {
 			messages.unshift({ role: "system", content: SYSTEM_PROMPT });
 		}
+
+		const ALLOWED_MODELS = [
+			"@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+			"@cf/meta/llama-4-scout-17b-16e-instruct",
+			"@cf/zai-org/glm-4.7-flash",
+			"@cf/openai/gpt-oss-20b",
+			"@cf/qwen/qwen2.5-coder-32b-instruct",
+		];
+		const model =
+			body.model && ALLOWED_MODELS.includes(body.model) ? body.model : MODEL_ID;
 
 		const inputs = {
 			messages,
@@ -103,20 +130,7 @@ async function handleChatRequest(
 			stream: true,
 		} satisfies AiTextGenerationInput & { stream: true };
 
-		// 解析完 body 之后加：
-		const ALLOWED_MODELS = [
-  			"@cf/meta/llama-3.3-70b-instruct-fp8-fast",
-  			"@cf/meta/llama-4-scout-17b-16e-instruct",
-  			"@cf/zai-org/glm-4.7-flash",
-  			"@cf/openai/gpt-oss-20b",
-  			"@cf/qwen/qwen2.5-coder-32b-instruct",
-		];
-
-		const model = ALLOWED_MODELS.includes(body.model) ? body.model : MODEL_ID;
-
-// 然后把调用改成：
-env.AI.run(model, { ... })
-;
+		const stream = await env.AI.run(model as any, inputs);
 
 		return new Response(stream, {
 			headers: {
