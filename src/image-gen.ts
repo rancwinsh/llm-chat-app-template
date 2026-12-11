@@ -29,6 +29,10 @@ const STYLES: Record<string, string> = {
   flat: "flat vector illustration, minimal, bold shapes, limited color palette",
   pixel: "pixel art, 16-bit, crisp pixels, retro game palette",
   vector: "vector illustration, flat vector art, clean crisp outlines, solid flat colors, minimal shading, scalable graphic design, SVG style",
+  ui: "UI design mockup, clean modern interface, dashboard layout, flat design, high fidelity, dribbble style",
+  interior: "interior design rendering, architectural visualization, photorealistic, soft natural light, wide angle, 8k",
+  product: "product design rendering, studio lighting, clean background, commercial photography, high detail",
+  poster: "graphic design poster, bold typography layout, strong visual hierarchy, print ready",
 
 };
 
@@ -261,7 +265,8 @@ export const IMAGE_PANEL_JS = `
   window.__imgPanelInit = true;
 
   var RATIOS = [["1:1","1:1 方形"],["16:9","16:9 横屏"],["9:16","9:16 竖屏"],["4:3","4:3"],["3:4","3:4"]];
-  var STYLES = [["none","默认"],["photo","写实摄影"],["anime","动漫"],["oil","油画"],["watercolor","水彩"],["render3d","3D 渲染"],["cyberpunk","赛博朋克"],["flat","扁平插画"],["pixel","像素艺术"],["vector","矢量图"]];
+  var STYLES = [["none","默认"],["photo","写实摄影"],["anime","动漫"],["oil","油画"],["watercolor","水彩"],["render3d","3D 渲染"],["cyberpunk","赛博朋克"],["flat","扁平插画"],["pixel","像素艺术"],["vector","矢量图"],["ui","UI 设计稿"],["interior","室内效果图"],["product","产品效果图"],["poster","海报设计"]
+];
   var MODELS = [["@cf/black-forest-labs/flux-2-klein-4b","Flux 2 Klein 4B"],["@cf/black-forest-labs/flux-2-klein-9b","Flux 2 Klein 9B"],["@cf/black-forest-labs/flux-2-dev","Flux 2 Dev"]];
 
   function opts(list) {
