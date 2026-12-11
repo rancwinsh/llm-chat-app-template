@@ -16,6 +16,7 @@ export const IMAGE_MODELS: Record<string, string> = {
 const STEPS = 4;
 
 const TTL_SECONDS = 60 * 60 * 24 * 30; // 30 天
+const INDEX_KEY = "__index";
 
 const STYLES: Record<string, string> = {
   none: "",
@@ -164,7 +165,17 @@ export async function handleImageRequest(request: Request, env: ImageEnv, url: U
       createdAt: new Date().toISOString(),
     };
     await env.IMAGES.put(id, bytes, { metadata: meta, expirationTtl: TTL_SECONDS });
+    await pushIndex(env, {
+      id,
+      url: "/img/" + id,
+      prompt,
+      style,
+      ratio,
+      model,
+      createdAt: meta.createdAt,
+    });
     return json({ id, url: "/img/" + id, ...meta });
+
   } catch (err: any) {
     return json({ error: err?.message || String(err) }, 502);
   }
@@ -182,6 +193,37 @@ export async function serveImage(env: ImageEnv, id: string): Promise<Response> {
       "cache-control": "public, max-age=31536000, immutable",
       "access-control-allow-origin": "*",
     },
+  });
+}
+async function pushIndex(env: ImageEnv, item: any) {
+  try {
+    const raw = await env.IMAGES.get(INDEX_KEY);
+    let arr: any[] = [];
+    if (raw) {
+      try {
+        arr = JSON.parse(raw);
+      } catch {
+        arr = [];
+      }
+    }
+    arr.unshift(item);
+    if (arr.length > 60) arr = arr.slice(0, 60);
+    await env.IMAGES.put(INDEX_KEY, JSON.stringify(arr));
+  } catch {
+    /* 索引失败不影响出图 */
+  }
+}
+
+export async function listImages(env: ImageEnv): Promise<Response> {
+  let arr: any[] = [];
+  try {
+    const raw = await env.IMAGES.get(INDEX_KEY);
+    if (raw) arr = JSON.parse(raw);
+  } catch {
+    arr = [];
+  }
+  return new Response(JSON.stringify({ images: arr }), {
+    headers: { "content-type": "application/json; charset=utf-8" },
   });
 }
 
