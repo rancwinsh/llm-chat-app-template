@@ -20,6 +20,14 @@
     { "binding": "IMAGES", "id": "6cbe2a8b10c342f685868628d7c0afa9" }
   ],
 
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "chat-history",
+      "database_id": "6ef34e58-86ce-4a29-9aac-27317e895a43"
+    }
+  ],
+
   "observability": { "enabled": true }
 }
 
