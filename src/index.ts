@@ -22,14 +22,6 @@ import { Env, ChatMessage } from "./types";
 
 import { handleConversations } from "./conversations";
 
-interface Env {
-  AI: Ai;
-  ASSETS: Fetcher;
-  IMAGES: KVNamespace;   // ← 新增
-  AUTH_PASSWORD: string;
-  DB: D1Database;   // ← 新增	
-}
-
 // Model ID for Workers AI model
 // https://developers.cloudflare.com/workers-ai/models/
 // 改前：@cf/meta/llama-3.1-8b-instruct-fp8   ← 2026-11-20 已下线
