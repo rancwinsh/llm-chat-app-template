@@ -287,7 +287,12 @@ export const IMAGE_PANEL_JS = `
     ".ip-go:disabled{opacity:.5;cursor:default}",
     ".ip-out{margin-top:12px;font-size:12px;color:#8b93a7}",
     ".ip-out img{display:block;width:100%;border-radius:10px;margin-bottom:8px}",
-    ".ip-out a{color:#7aa2ff;text-decoration:none;margin-right:12px}"
+    ".ip-out a{color:#7aa2ff;text-decoration:none;margin-right:12px}",
+    ".ip-hist{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}",
+    ".ip-hist img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid #2c313c}",
+    ".ip-hist img:hover{border-color:#2b6cff}",
+    ".ip-hist .e{grid-column:1/-1;color:#8b93a7;font-size:12px;text-align:center;padding:8px}"
+
   ].join("");
 
   var st = document.createElement("style");
@@ -310,7 +315,8 @@ export const IMAGE_PANEL_JS = `
     '<label>风格 <select class="ip-style">' + opts(STYLES) + '</select></label></div>' +
 
     '<div class="ip-row"><input class="ip-prompt" placeholder="描述画面，回车生成"><button type="button" class="ip-go">生成</button></div>' +
-    '<div class="ip-out"></div></div>';
+    '<div class="ip-out"></div><div class="ip-hist"></div></div>';
+
 
   document.body.appendChild(fab);
   document.body.appendChild(panel);
@@ -319,14 +325,61 @@ export const IMAGE_PANEL_JS = `
   var go = panel.querySelector(".ip-go");
   var out = panel.querySelector(".ip-out");
   var modelEl = panel.querySelector(".ip-model");
+  var histEl = panel.querySelector(".ip-hist");
+
+  function showResult(d) {
+    out.innerHTML = "";
+    var img = document.createElement("img");
+    img.src = d.url;
+    img.alt = d.prompt || "";
+    out.appendChild(img);
+    var a = document.createElement("a");
+    a.href = d.url;
+    a.target = "_blank";
+    a.textContent = "打开原图";
+    out.appendChild(a);
+    var b = document.createElement("a");
+    b.href = d.url;
+    b.download = "image-" + d.id + ".jpg";
+    b.textContent = "下载";
+    out.appendChild(b);
+  }
+
+  function loadHistory() {
+    fetch("/api/images")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var list = d.images || [];
+        histEl.innerHTML = "";
+        if (!list.length) {
+          histEl.innerHTML = '<div class="e">还没有生成记录</div>';
+          return;
+        }
+        for (var i = 0; i < list.length; i++) {
+          (function (it) {
+            var im = document.createElement("img");
+            im.src = it.url;
+            im.title = it.prompt || "";
+            im.onclick = function () { showResult(it); };
+            histEl.appendChild(im);
+          })(list[i]);
+        }
+      })
+      .catch(function () {});
+  }
+
   var ratioEl = panel.querySelector(".ip-ratio");
   var styleEl = panel.querySelector(".ip-style");
 
 
   fab.onclick = function () {
     panel.classList.toggle("open");
-    if (panel.classList.contains("open")) q.focus();
+    if (panel.classList.contains("open")) {
+      q.focus();
+      loadHistory();
+    }
   };
+
   panel.querySelector(".ip-close").onclick = function () { panel.classList.remove("open"); };
 
   async function run() {
@@ -343,21 +396,9 @@ export const IMAGE_PANEL_JS = `
       });
       var d = await r.json();
       if (!r.ok || d.error) throw new Error(d.error || ("HTTP " + r.status));
-      out.innerHTML = "";
-      var img = document.createElement("img");
-      img.src = d.url;
-      img.alt = d.prompt;
-      out.appendChild(img);
-      var a = document.createElement("a");
-      a.href = d.url;
-      a.target = "_blank";
-      a.textContent = "打开原图";
-      out.appendChild(a);
-      var b = document.createElement("a");
-      b.href = d.url;
-      b.download = "image-" + d.id + ".jpg";
-      b.textContent = "下载";
-      out.appendChild(b);
+      showResult(d);
+      loadHistory();
+
     } catch (e) {
       out.textContent = "生成失败：" + (e && e.message ? e.message : e);
     }
