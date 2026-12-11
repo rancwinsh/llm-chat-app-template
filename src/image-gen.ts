@@ -8,7 +8,13 @@
  */
 
 export const IMAGE_MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
+export const IMAGE_MODELS: Record<string, string> = {
+  "@cf/black-forest-labs/flux-2-klein-4b": "Flux 2 Klein 4B（快）",
+  "@cf/black-forest-labs/flux-2-klein-9b": "Flux 2 Klein 9B（精细）",
+  "@cf/black-forest-labs/flux-2-dev": "Flux 2 Dev（最高质量）",
+};
 const STEPS = 4;
+
 const TTL_SECONDS = 60 * 60 * 24 * 30; // 30 天
 
 const STYLES: Record<string, string> = {
@@ -76,7 +82,7 @@ async function toBytes(res: any): Promise<Uint8Array> {
   throw new Error("unexpected model response: " + JSON.stringify(Object.keys(res || {})));
 }
 
-async function generate(env: ImageEnv, prompt: string, width: number, height: number, seed: number): Promise<Uint8Array> {
+async function generate(env: ImageEnv, model: string, prompt: string, width: number, height: number, seed: number): Promise<Uint8Array> {
   const form = new FormData();
   form.append("prompt", prompt);
   form.append("width", String(width));
@@ -84,7 +90,7 @@ async function generate(env: ImageEnv, prompt: string, width: number, height: nu
   form.append("seed", String(seed));
   // 过一遍 Response 才能拿到带 boundary 的 content-type
   const formResponse = new Response(form);
-  const res = await env.AI.run(IMAGE_MODEL, {
+  const res = await env.AI.run(model, {
     multipart: {
       body: formResponse.body,
       contentType: formResponse.headers.get("content-type"),
@@ -109,6 +115,7 @@ export async function handleImageRequest(request: Request, env: ImageEnv, url: U
   let prompt = url.searchParams.get("prompt");
   let style = url.searchParams.get("style") || "none";
   let ratio = url.searchParams.get("ratio") || "1:1";
+  let model = url.searchParams.get("model") || IMAGE_MODEL;
   let seedParam = url.searchParams.get("seed");
 
   if (request.method === "POST") {
@@ -118,6 +125,8 @@ export async function handleImageRequest(request: Request, env: ImageEnv, url: U
       if (body.style) style = String(body.style);
       if (body.ratio) ratio = String(body.ratio);
       if (body.seed) seedParam = String(body.seed);
+      if (body.model) model = String(body.model);
+
     } catch {
       /* 忽略非法 body */
     }
@@ -126,6 +135,8 @@ export async function handleImageRequest(request: Request, env: ImageEnv, url: U
   if (!prompt) return json({ error: "missing prompt" }, 400);
   if (!STYLES[style]) style = "none";
   if (!RATIOS[ratio]) ratio = "1:1";
+  if (!IMAGE_MODELS[model]) model = IMAGE_MODEL;
+
 
   const dims = RATIOS[ratio];
   let seed = seedParam ? parseInt(seedParam, 10) : NaN;
@@ -135,11 +146,13 @@ export async function handleImageRequest(request: Request, env: ImageEnv, url: U
   const fullPrompt = buildPrompt(prompt, style, ratio);
 
   try {
-    const bytes = await generate(env, fullPrompt, dims.width, dims.height, seed);
+    const bytes = await generate(env, model, fullPrompt, dims.width, dims.height, seed);
     const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
     const contentType = sniffType(bytes);
     const meta = {
+      model,
       prompt,
+
       fullPrompt,
       style,
       ratio,
@@ -206,7 +219,8 @@ export const IMAGE_PANEL_JS = `
   window.__imgPanelInit = true;
 
   var RATIOS = [["1:1","1:1 方形"],["16:9","16:9 横屏"],["9:16","9:16 竖屏"],["4:3","4:3"],["3:4","3:4"]];
-  var STYLES = [["none","默认"],["photo","写实摄影"],["anime","动漫"],["oil","油画"],["watercolor","水彩"],["render3d","3D 渲染"],["cyberpunk","赛博朋克"],["flat","扁平插画"],["pixel","像素艺术"]];
+  var STYLES = [["none","默认"],["photo","写实摄影"],["anime","动漫"],["oil","油画"],["watercolor","水彩"],["render3d","3D 渲染"],["cyberpunk","赛博朋克"],["flat","扁平插画"],["pixel","像素艺术"],["vector","矢量图"]];
+  var MODELS = [["@cf/black-forest-labs/flux-2-klein-4b","Flux 2 Klein 4B"],["@cf/black-forest-labs/flux-2-klein-9b","Flux 2 Klein 9B"],["@cf/black-forest-labs/flux-2-dev","Flux 2 Dev"]];
 
   function opts(list) {
     return list.map(function (x) { return '<option value="' + x[0] + '">' + x[1] + '</option>'; }).join("");
@@ -249,8 +263,10 @@ export const IMAGE_PANEL_JS = `
   panel.innerHTML =
     '<div class="ip-head">文生图 <span>flux-2-klein-4b</span><button type="button" class="ip-close">\\u00D7</button></div>' +
     '<div class="ip-body">' +
-    '<div class="ip-opts"><label>比例 <select class="ip-ratio">' + opts(RATIOS) + '</select></label>' +
+    '<div class="ip-opts"><label>模型 <select class="ip-model">' + opts(MODELS) + '</select></label>' +
+    '<label>比例 <select class="ip-ratio">' + opts(RATIOS) + '</select></label>' +
     '<label>风格 <select class="ip-style">' + opts(STYLES) + '</select></label></div>' +
+
     '<div class="ip-row"><input class="ip-prompt" placeholder="描述画面，回车生成"><button type="button" class="ip-go">生成</button></div>' +
     '<div class="ip-out"></div></div>';
 
@@ -260,8 +276,10 @@ export const IMAGE_PANEL_JS = `
   var q = panel.querySelector(".ip-prompt");
   var go = panel.querySelector(".ip-go");
   var out = panel.querySelector(".ip-out");
+  var modelEl = panel.querySelector(".ip-model");
   var ratioEl = panel.querySelector(".ip-ratio");
   var styleEl = panel.querySelector(".ip-style");
+
 
   fab.onclick = function () {
     panel.classList.toggle("open");
@@ -278,7 +296,8 @@ export const IMAGE_PANEL_JS = `
       var r = await fetch("/api/generate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt: p, ratio: ratioEl.value, style: styleEl.value })
+        body: JSON.stringify({ prompt: p, ratio: ratioEl.value, style: styleEl.value, model: modelEl.value })
+
       });
       var d = await r.json();
       if (!r.ok || d.error) throw new Error(d.error || ("HTTP " + r.status));
