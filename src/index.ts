@@ -115,10 +115,11 @@ async function handleChatRequest(
 		const ALLOWED_MODELS = [
   			"@cf/meta/llama-3.3-70b-instruct-fp8-fast",
   			"@cf/meta/llama-4-scout-17b-16e-instruct",
-  			"@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-  			"@cf/openai/gpt-oss-120b",
+  			"@cf/zai-org/glm-4.7-flash",
+  			"@cf/openai/gpt-oss-20b",
   			"@cf/qwen/qwen2.5-coder-32b-instruct",
-			];
+		];
+
 		const model = ALLOWED_MODELS.includes(body.model) ? body.model : MODEL_ID;
 
 // 然后把调用改成：
