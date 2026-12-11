@@ -21,6 +21,8 @@ const STYLES: Record<string, string> = {
   cyberpunk: "cyberpunk, neon lights, rain-slicked streets, cinematic, volumetric fog",
   flat: "flat vector illustration, minimal, bold shapes, limited color palette",
   pixel: "pixel art, 16-bit, crisp pixels, retro game palette",
+  vector: "vector illustration, flat vector art, clean crisp outlines, solid flat colors, minimal shading, scalable graphic design, SVG style",
+
 };
 
 const RATIOS: Record<string, { hint: string; width: number; height: number }> = {
