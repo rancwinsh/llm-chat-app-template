@@ -20,11 +20,14 @@ import {
 
 import { Env, ChatMessage } from "./types";
 
+import { handleConversations } from "./conversations";
+
 interface Env {
   AI: Ai;
   ASSETS: Fetcher;
   IMAGES: KVNamespace;   // ← 新增
-  AUTH_PASSWORD: string;		
+  AUTH_PASSWORD: string;
+  DB: D1Database;   // ← 新增	
 }
 
 // Model ID for Workers AI model
@@ -75,8 +78,13 @@ export default {
       return new Response("Method not allowed", { status: 405 });
     }
 
+	if (path.startsWith("/api/conversations")) {
+      return handleConversations(request, env, url);
+    }
+ 
     return new Response("Not found", { status: 404 });
   },
+	
 } satisfies ExportedHandler<Env>;
 
 /**
@@ -103,14 +111,19 @@ async function handleChatRequest(
 			stream: true,
 		} satisfies AiTextGenerationInput & { stream: true };
 
-		const stream = await env.AI.run<typeof MODEL_ID>(MODEL_ID, inputs, {
-			// Uncomment to use AI Gateway
-			// gateway: {
-			//   id: "YOUR_GATEWAY_ID", // Replace with your AI Gateway ID
-			//   skipCache: false,      // Set to true to bypass cache
-			//   cacheTtl: 3600,        // Cache time-to-live in seconds
-			// },
-		});
+		// 解析完 body 之后加：
+		const ALLOWED_MODELS = [
+  			"@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+  			"@cf/meta/llama-4-scout-17b-16e-instruct",
+  			"@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+  			"@cf/openai/gpt-oss-120b",
+  			"@cf/qwen/qwen2.5-coder-32b-instruct",
+			];
+		const model = ALLOWED_MODELS.includes(body.model) ? body.model : MODEL_ID;
+
+// 然后把调用改成：
+env.AI.run(model, { ... })
+;
 
 		return new Response(stream, {
 			headers: {
