@@ -12,6 +12,7 @@ import {
 	handleImageRequest,
 	serveImage,
 	serveAssets,
+	listImages,
 	IMAGE_PANEL_JS,
 	IMAGE_PAGE,
 } from "./image-gen";
@@ -46,6 +47,7 @@ export default {
 
 		// ---- 文生图 ----
 		if (path.startsWith("/img/")) return serveImage(env, path.slice(5));
+		if (path === "/api/images") return listImages(env);
 		if (path === "/api/generate") return handleImageRequest(request, env, url);
 		if (path === "/image" || path === "/image/") {
 			return new Response(IMAGE_PAGE, {
